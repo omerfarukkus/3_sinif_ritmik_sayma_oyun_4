@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ritmik Sayma 3. Sınıf</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #F8F9FA;
+            background-image:
+                linear-gradient(rgba(0, 0, 0, 0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 0, 0, 0.05) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+        .game-board {
+            max-width: 600px;
+            width: 100%;
+            padding: 1rem;
+        }
+        .question-frame {
+            background-color: white;
+            border: 3px solid #D1D5DB;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08), inset 0 0 5px rgba(0,0,0,0.05);
+            border-radius: 16px;
+            padding: 2rem;
+        }
+        .btn-option {
+            background-color: #FFFBEB; /* Creamy background */
+            color: #333;
+            font-weight: 700;
+            border-radius: 16px; /* More rounded corners */
+            border: none;
+            border-bottom-width: 6px; /* Thick bottom border */
+            border-bottom-style: solid;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.07);
+            transition: all 0.15s ease-out;
+        }
+        .btn-option:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px -1px rgba(0, 0, 0, 0.1);
+            filter: brightness(1.02);
+        }
+        .btn-option:active {
+            transform: translateY(1px);
+        }
+        .correct {
+            background-color: #2ECC71 !important;
+            color: white !important;
+            border-color: #27AE60 !important;
+        }
+        .incorrect {
+            background-color: #E74C3C !important;
+            color: white !important;
+            border-color: #C0392B !important;
+        }
+        .progress-bar-container {
+            background-color: #E9ECEF;
+            border-radius: 9999px;
+            height: 12px;
+            width: 100%;
+        }
+        .progress-bar {
+            background-color: #FFC107;
+            height: 100%;
+            border-radius: 9999px;
+            transition: width 0.5s ease-in-out;
+        }
+        .heart {
+            width: 28px;
+            height: 28px;
+            fill: #E74C3C;
+        }
+        .star {
+            width: 50px;
+            height: 50px;
+            fill: #FFC107;
+        }
+        .star.empty {
+            fill: rgba(0,0,0,0.2);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+    <div id="game-container" class="game-board">
+        <!-- Header -->
+        <div class="text-center mb-4">
+            <h1 class="text-gray-800 font-bold text-3xl sm:text-4xl tracking-wider">3. Sınıf Ritmik Sayma</h1>
+        </div>
+        
+        <!-- Progress Bar -->
+        <div class="mb-3 text-center">
+            <div class="progress-bar-container">
+                <div id="progress-bar" class="progress-bar" style="width: 0%;"></div>
+            </div>
+            <span id="question-counter" class="text-sm text-gray-500 mt-1 inline-block">Soru 1 / 12</span>
+        </div>
+
+        <!-- Info Bar (Lives & Score) -->
+        <div class="flex justify-between items-center mb-4 px-2">
+            <div id="lives-container" class="flex space-x-1"></div>
+            <div id="score-display" class="font-bold text-lg text-gray-700">Puan: 0</div>
+        </div>
+        
+        <div class="question-frame mb-6 min-h-[150px] flex items-center justify-center">
+            <p id="question-text" class="text-2xl sm:text-3xl text-center text-gray-800"></p>
+        </div>
+
+        <!-- Answer Options -->
+        <div id="options-container" class="grid grid-cols-2 gap-4 mb-4"></div>
+
+        <!-- Feedback Message -->
+        <div id="feedback-message" class="text-center text-xl font-bold p-2 rounded-lg min-h-[40px] flex items-center justify-center space-x-2"></div>
+        
+    </div>
+
+    <script>
+        // --- DOM Elements ---
+        const questionTextEl = document.getElementById('question-text');
+        const optionsContainerEl = document.getElementById('options-container');
+        const questionCounterEl = document.getElementById('question-counter');
+        const feedbackMessageEl = document.getElementById('feedback-message');
+        const progressBarEl = document.getElementById('progress-bar');
+        const gameContainer = document.getElementById('game-container');
+        const livesContainer = document.getElementById('lives-container');
+        const scoreDisplayEl = document.getElementById('score-display');
+
+        // --- Game State ---
+        let score = 0;
+        let questionCount = 0;
+        const totalQuestions = 12;
+        let currentCorrectAnswer = null;
+        let questionsAnswered = false;
+        let lives = 4;
+        let correctAnswersCount = 0;
+        const countingSteps = [6, 7, 8, 9];
+        const optionBottomBorderColors = ['#4A90E2', '#9013FE', '#D0021B', '#F5A623', '#28A745']; // Blue, Purple, Red, Orange, Green
+      
+        // --- Utility Functions ---
+        function getRandomInt(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+        function getStepText(step) {
+            switch (step) {
+                case 6: return 'altışar';
+                case 7: return 'yedişer';
+                case 8: return 'sekizer';
+                case 9: return 'dokuzar';
+                default: return `${step}'ar`;
+            }
+        }
+
+        // --- UI Update Functions ---
+        function updateLivesDisplay() {
+            livesContainer.innerHTML = '';
+            for (let i = 0; i < lives; i++) {
+                livesContainer.innerHTML += `<svg class="heart" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>`;
+            }
+        }
+        
+        // --- REFRESHED Question Generation ---
+        const questionGenerators = [
+            generateFindMissingNumber,
+            generateWhichSequenceIsCorrect,
+            generateBeforeAndAfter,
+            generateFindWrongNumber,
+            generateNotInSequenceForward,
+            generateFindNthNumberForward,
+            generateFindLastNumberAfterNTimes,
+            generateCountHowManyNumbers,
+            generateForwardNextNumber,
+            generateBackwardNextNumber
+        ];
+
+        function generateForwardNextNumber() {
+            const step = countingSteps[getRandomInt(0, countingSteps.length - 1)];
+            const start = step * getRandomInt(2, 10);
+            const question = `İleriye doğru ${getStepText(step)} sayarken ${start} sayısından sonra hangi sayı gelir?`;
+            const correctAnswer = start + step;
+            const options = [correctAnswer, start + step + getRandomInt(1, 4), start + getRandomInt(1, 4)];
+            return { question, correctAnswer, options };
+        }
+        
+        function generateBackwardNextNumber() {
+            const step = countingSteps[getRandomInt(0, countingSteps.length - 1)];
+            const start = step * getRandomInt(8, 15);
+            const question = `Geriye doğru ${getStepText(step)} sayarken ${start} sayısından önce hangi sayı gelir?`;
+            const correctAnswer = start - step;
+            const options = [correctAnswer, start - step - getRandomInt(1, 4), start - getRandomInt(1, 4)];
+            return { question, correctAnswer, options };
+        }
+
+        function generateFindMissingNumber() {
+            const step = countingSteps[getRandomInt(0, countingSteps.length - 1)];
+            const start = step * getRandomInt(1, 7);
+            const sequence = [start, start + step, '?', start + 3 * step, start + 4 * step];
+            const correctAnswer = start + 2 * step;
+            const question = `Sayı dizisindeki eksik sayı hangisidir?<br><br><b class="tracking-widest">${sequence.join(' - ')}</b>`;
+            const options = [correctAnswer, correctAnswer + step, correctAnswer - step];
+            return { question, correctAnswer, options };
+        }
+        
+        function generateFindWrongNumber() {
+            const step = countingSteps[getRandomInt(0, countingSteps.length - 1)];
+            const start = step * getRandomInt(1, 6);
+            const sequence = [];
+            for(let i=0; i<5; i++) { sequence.push(start + i * step); }
+            const wrongIndex = getRandomInt(1, 3);
+            const wrongNumber = sequence[wrongIndex] + getRandomInt(1, 3) * (Math.random() < 0.5 ? 1 : -1);
+            sequence[wrongIndex] = wrongNumber;
+            const question = `Bu ${getStepText(step)} saymada kuralı bozan sayı hangisidir?<br><br><b class="tracking-widest">${sequence.join(' - ')}</b>`;
+            const options = [wrongNumber, sequence[wrongIndex - 1], sequence[wrongIndex + 1]];
+            return { question, correctAnswer: wrongNumber, options };
+        }
+        
+        function generateWhichSequenceIsCorrect() {
+            const step = countingSteps[getRandomInt(0, countingSteps.length - 1)];
+            const start = step * getRandomInt(1, 7);
+            const correctSequence = [];
+            for(let i=0; i<4; i++) { correctSequence.push(start + i * step); }
+            const wrongSequence1 = [...correctSequence];
+            wrongSequence1[getRandomInt(1,2)] += getRandomInt(1, step - 1);
+            const wrongSequence2 = [...correctSequence];
+            wrongSequence2[3] -= getRandomInt(1, step - 1);
+            const question = `Aşağıdaki ${getStepText(step)} saymalardan hangisi doğrudur?`;
+            const correctAnswer = correctSequence.join(' - ');
+            const options = [correctAnswer, wrongSequence1.join(' - '), wrongSequence2.join(' - ')];
+            return { question, correctAnswer, options };
+        }
+        
+        function generateBeforeAndAfter() {
+            const step = countingSteps[getRandomInt(0, countingSteps.length - 1)];
+            const middleNum = step * getRandomInt(4, 12);
+            const beforeNum = middleNum - step;
+            const afterNum = middleNum + step;
+            const question = `İleriye doğru ${getStepText(step)} sayarken ${middleNum} sayısından bir önce ve bir sonra gelen sayılar hangileridir?`;
+            const correctAnswer = `${beforeNum} - ${afterNum}`;
+            const options = [correctAnswer, `${beforeNum} - ${middleNum + 1}`, `${beforeNum + 2} - ${afterNum}`];
+            return { question, correctAnswer, options };
+        }
+        
+        function generateFindNthNumberForward() {
+            const step = countingSteps[getRandomInt(0, countingSteps.length - 1)];
+            const start = getRandomInt(5, 45);
+            const position = getRandomInt(3, 7);
+            const question = `${start} sayısından başlayarak ileriye doğru ${getStepText(step)} saydığımızda ${position}. sayma sonunda hangi sayıyı söyleriz?`;
+            const correctAnswer = start + (position - 1) * step;
+            if (correctAnswer > 99) return generateForwardNextNumber();
+            const options = [correctAnswer, correctAnswer - step, correctAnswer + step];
+            return { question, correctAnswer, options };
+        }
+
+        function generateNotInSequenceForward() {
+            const step = countingSteps[getRandomInt(0, countingSteps.length - 1)];
+            const start = getRandomInt(1, 20);
+            const question = `${start} sayısından başlayarak ileriye ${getStepText(step)} sayarken aşağıdakilerden hangisini <b class='text-red-500'>söylemeyiz</b>?`;
+            const correctOption1 = start + step * getRandomInt(1, 2);
+            const correctOption2 = start + step * getRandomInt(3, 4);
+            let wrongOption = correctOption1 + getRandomInt(1, step - 1);
+            while ((wrongOption - start) % step === 0) {
+                wrongOption++;
+            }
+            const options = [correctOption1, wrongOption, correctOption2];
+            return { question, correctAnswer: wrongOption, options };
+        }
+
+        function generateCountHowManyNumbers() {
+            const step = countingSteps[getRandomInt(0, countingSteps.length - 1)];
+            const start = getRandomInt(5, 40);
+            const count = getRandomInt(4, 9);
+            const end = start + step * (count - 1);
+            const question = `${start}'den başlayarak ${end}'a kadar (${start} ve ${end} dahil) ${getStepText(step)} sayarsak kaç tane sayı söyleriz?`;
+            const correctAnswer = count;
+            const options = [correctAnswer, correctAnswer + 1, correctAnswer - 1].filter(o => o > 0);
+            return { question, correctAnswer, options };
+        }
+        
+        function generateFindLastNumberAfterNTimes() {
+            const step = countingSteps[getRandomInt(0, countingSteps.length - 1)];
+            const start = getRandomInt(10, 50);
+            const times = getRandomInt(3, 7);
+            const question = `${start}'den başlayıp ${times} kez ${getStepText(step)} saydığımızda en son söylediğimiz sayı kaçtır?`;
+            const correctAnswer = start + (times-1) * step;
+            if(correctAnswer > 99) return generateForwardNextNumber();
+            const options = [correctAnswer, correctAnswer - step, start + times*step];
+            return { question, correctAnswer, options };
+        }
+
+        function restartGame() {
+            window.location.reload();
+        }
+
+
+        // --- Game Logic ---
+        function displayQuestion() {
+            if (questionCount >= totalQuestions || lives <= 0) {
+                endGame();
+                return;
+            }
+            
+            questionsAnswered = false;
+            questionCount++;
+            
+            questionCounterEl.textContent = `Soru ${questionCount} / ${totalQuestions}`;
+            const progressPercent = ((questionCount-1) / totalQuestions) * 100;
+            progressBarEl.style.width = `${progressPercent}%`;
+            
+            feedbackMessageEl.innerHTML = '';
+            feedbackMessageEl.className = 'text-center text-xl font-bold p-2 rounded-lg min-h-[40px] flex items-center justify-center space-x-2';
+
+            const generator = questionGenerators[getRandomInt(0, questionGenerators.length - 1)];
+            const { question, correctAnswer, options } = generator();
+
+            questionTextEl.innerHTML = question;
+            currentCorrectAnswer = correctAnswer;
+            
+            optionsContainerEl.innerHTML = '';
+            const finalOptions = shuffleArray([...options.filter(o => String(o) !== String(correctAnswer)).slice(0, 3), correctAnswer]);
+            const shuffledColors = shuffleArray([...optionBottomBorderColors]);
+            
+            finalOptions.forEach((option, index) => {
+                const button = document.createElement('button');
+                button.textContent = option;
+                button.className = 'btn-option w-full p-4 text-lg';
+                button.style.borderBottomColor = shuffledColors[index % shuffledColors.length];
+                button.onclick = () => checkAnswer(option, button);
+                optionsContainerEl.appendChild(button);
+            });
+        }
+        
+        function checkAnswer(selectedAnswer, button) {
+            if (questionsAnswered) return;
+            questionsAnswered = true;
+
+            const isCorrect = String(selectedAnswer) === String(currentCorrectAnswer);
+            
+            Array.from(optionsContainerEl.children).forEach(btn => {
+                btn.disabled = true;
+                if (String(btn.textContent) === String(currentCorrectAnswer)) {
+                     btn.classList.add('correct');
+                }
+            });
+
+            if (isCorrect) {
+                score += 10;
+                correctAnswersCount++;
+                feedbackMessageEl.innerHTML = `<span>Harika! Doğru!</span>`;
+                feedbackMessageEl.classList.add('text-green-600');
+            } else {
+                lives--;
+                updateLivesDisplay();
+                feedbackMessageEl.innerHTML = `<span>Yanlış Cevap...</span>`;
+                feedbackMessageEl.classList.add('text-red-600');
+                button.classList.add('incorrect');
+            }
+
+            scoreDisplayEl.textContent = `Puan: ${score}`;
+            const finalProgress = (questionCount / totalQuestions) * 100;
+            progressBarEl.style.width = `${finalProgress}%`;
+
+            if (lives > 0 && questionCount < totalQuestions) {
+                 setTimeout(displayQuestion, 1500);
+            } else {
+                setTimeout(endGame, 1500);
+            }
+        }
+
+        function endGame() {
+            let stars = 0;
+            if (correctAnswersCount >= 4) stars = 1;
+            if (correctAnswersCount >= 8) stars = 2;
+            if (correctAnswersCount >= 11) stars = 3;
+
+            let starHTML = '';
+            for(let i=0; i<3; i++) {
+                starHTML += `<svg class="star ${i < stars ? '' : 'empty'}" viewBox="0 0 24 24"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>`;
+            }
+
+            gameContainer.innerHTML = `
+                <div class="text-center bg-white p-8 rounded-xl shadow-lg">
+                    <h1 class="text-4xl font-bold text-gray-800 mb-4">Sınav Sonucu</h1>
+                    <div class="flex justify-center mb-6">${starHTML}</div>
+                    <p class="text-2xl text-gray-700 mb-2">Toplam Puan:</p>
+                    <p class="text-5xl font-bold text-blue-600 mb-8">${score}</p>
+                    <div class="text-xl text-white grid grid-cols-2 gap-4">
+                        <div class="bg-green-500 p-3 rounded-lg">Doğru <br> <b class="text-3xl font-bold">${correctAnswersCount}</b></div>
+                        <div class="bg-red-500 p-3 rounded-lg">Yanlış <br> <b class="text-3xl font-bold">${totalQuestions - correctAnswersCount}</b></div>
+                    </div>
+                    <button onclick="restartGame()" class="w-full mt-8 px-8 py-4 bg-yellow-400 text-gray-800 font-bold rounded-lg hover:bg-yellow-500 focus:outline-none ring-4 ring-yellow-300 transition-all duration-300 transform hover:scale-105 text-xl">
+                        Yeniden Oyna
+                    </button>
+                </div>
+            `;
+        }
+        
+        // --- Initial Load ---
+        document.addEventListener('DOMContentLoaded', () => {
+            updateLivesDisplay();
+            displayQuestion();
+        });
+    </script>
+</body>
+</html>
+
